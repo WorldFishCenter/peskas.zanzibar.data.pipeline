@@ -4,18 +4,19 @@
 \alias{apply_taxa_aliases}
 \title{Apply the search-name aliases to a processed species list}
 \usage{
-apply_taxa_aliases(species_list, aliases = taxa_search_aliases())
+apply_taxa_aliases(species_list, aliases = coasts::taxa_search_aliases())
 }
 \arguments{
 \item{species_list}{Output of \code{\link[=process_species_list]{process_species_list()}} before aliasing.}
 
-\item{aliases}{Alias table, defaulting to \code{\link[=taxa_search_aliases]{taxa_search_aliases()}}.}
+\item{aliases}{Alias table, defaulting to \code{\link[coasts:taxa_search_aliases]{coasts::taxa_search_aliases()}}.}
 }
 \value{
 \code{species_list} with aliased rows substituted.
 }
 \description{
-Replaces the ASFIS name and rank for any code in \code{\link[=taxa_search_aliases]{taxa_search_aliases()}},
+Replaces the ASFIS name and rank for any code in
+\code{\link[coasts:taxa_search_aliases]{coasts::taxa_search_aliases()}}, the list shared by every Peskas pipeline,
 leaving every other row untouched. A code with several aliases expands to
 one row per alias, so all of them are searched and their coefficients
 pooled.

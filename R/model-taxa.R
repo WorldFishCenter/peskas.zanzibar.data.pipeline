@@ -274,11 +274,13 @@ getLWCoeffs <- function(
 #' @param lw The `lw` table from [getLWCoeffs()], after any manually curated
 #'   coefficients have been bound on.
 #' @param exempt Codes that carry no coefficients today. This is a **baseline,
-#'   not a whitelist**: it records the taxa that were already uncovered when the
-#'   check was introduced (measured 2026-09-05 against FishBase 25.04 /
-#'   SeaLifeBase 24.07, 120 of 134 codes resolving), so that any *new* loss fails
-#'   the run. `CJX` and `PWT` are deliberately absent — they resolve at 25.04
-#'   and are the two codes that break at 26.06, so a release move fails here.
+#'   not a whitelist**: it lists every code on the WF forms' Airtable species
+#'   list that cannot be weighed (measured 2026-11-29 against FishBase 25.04 /
+#'   SeaLifeBase 24.07 on production: 130 of 141 codes resolve), so that any
+#'   *new* loss fails the run. The run checks only the species in the data, so
+#'   a code added to a form is first checked the day someone records it.
+#'   `CJX` and `PWT` are deliberately absent — they resolve at 25.04 and are
+#'   the two codes that break at 26.06, so a release move fails here.
 #'   Shrinking this list is follow-up work; each group below is a separate fix.
 #'
 #'   \describe{
@@ -291,13 +293,17 @@ getLWCoeffs <- function(
 #'       `MAE` names a species absent from FAO 51. `AHI`, `BFL`, `MAC` and
 #'       `TAG` were the same kind of error and are now remapped on read in
 #'       `reshape_catch_data()` -- to `BAF`, `TEI`, (for the sharks-and-rays
-#'       group) `AQX` and `COI` -- so they no longer reach this check.}
+#'       group) `AQX` and `COI` -- so they no longer reach this check. `MAC`
+#'       (*Scomber scombrus*, Atlantic) is off the form; any older row outside
+#'       that group stays exempt.}
 #'     \item{No published coefficients}{`GQT` (*Plectorhinchus gaterinus*)
 #'       resolves to a species that does occur in FAO 51, but FishBase carries
 #'       no length-weight pair for it in any length type. There is nothing to
-#'       convert and nothing to alias; the measurement does not exist.}
+#'       convert and nothing to alias; the measurement does not exist. `HFC`
+#'       (sandfish) has only pairs FishBase flags as doubtful (`EsQ = "Yes"`),
+#'       which are dropped.}
 #'     \item{Outdated synonym}{Names valid when ASFIS was written and since
-#'       synonymised are now corrected in [taxa_search_aliases()], which
+#'       synonymised are now corrected in [coasts::taxa_search_aliases()], which
 #'       recovered `CLP`, `ESR`, `LZV`, `OQC`, `RPO` and `VMX`. Only `CRA`
 #'       (*Brachyura*) is left: an infraorder, a rank the backbone omits.}
 #'     \item{No TL-type coefficients}{The species resolves and occurs in FAO 51
@@ -306,7 +312,8 @@ getLWCoeffs <- function(
 #'       these on a total-length basis, which recovered 15 codes including
 #'       swordfish, the tunas, the marlins and the trevallies. The five left
 #'       are `KAK`, `LHV`, `RMB`, `RTY` and `SSP`, which have no usable
-#'       length-length fit to convert through.}
+#'       length-length fit to convert through, and `ESN`, whose only pair
+#'       records no length type.}
 #'   }
 #'
 #' @section Porting: The check transfers unchanged, but `exempt` is
@@ -326,11 +333,16 @@ assert_taxa_coverage <- function(
     "UNKN",
     # wrong reference name for the animal landed here
     "MAE",
+    "MAC",
     # in FAO 51, but FishBase carries no published length-weight pair at all
     "GQT",
+    # the only published pairs are flagged EsQ = "Yes" (doubtful) and excluded
+    "HFC",
     # infraorder Brachyura, a rank the backbone omits
     "CRA",
-    # non-TL coefficients with no length-length fit to convert through
+    # non-TL coefficients with no length-length fit to convert through, or
+    # no length type recorded (ESN)
+    "ESN",
     "KAK",
     "LHV",
     "RMB",
@@ -522,77 +534,11 @@ process_species_list <- function(fao_codes, asfis_list) {
     apply_taxa_aliases()
 }
 
-#' Search names that override the ASFIS reference name
-#'
-#' @description
-#' A few ASFIS reference names match nothing in the taxonomic backbone, so the
-#' taxon is dropped, gets no coefficients, and every catch row of it weighs
-#' `NA` -- which sums to zero. This table substitutes a name that does match.
-#' Each entry is a correction to the *reference data*, not to FishBase.
-#'
-#' @details
-#' \describe{
-#'   \item{`CLP`}{ASFIS calls it `Clupeidae`, but FishBase moved *Sardinella*,
-#'     *Amblygaster* and *Herklotsichthys* to `Dorosomatidae` in 2022, leaving
-#'     `Clupeidae` with 15 temperate species and **none** in FAO area 51. The
-#'     dagaa landed in Zanzibar are Dorosomatidae. Searching the family rather
-#'     than the three genera makes no practical difference -- 31 g against
-#'     28 g for a 15 cm fish -- and matches the row already in Timor's
-#'     `taxa_search_aliases()`, so the pipelines agree.}
-#'   \item{Synonyms}{`ESR`, `RPO`, `LZV`, `OQC` carry names that were valid
-#'     when ASFIS was written and have since been synonymised. `VMX` is
-#'     *Valamugil*, a genus the backbone no longer carries at all; its species
-#'     were split across *Osteomugil* and *Moolgarda* (6 species each at
-#'     release 25.04), so both are searched. *Crenimugil* also absorbed some
-#'     but carries 0 species in the backbone, so listing it would only produce
-#'     a standing unmatched-name warning.}
-#' }
-#'
-#' `CRA` ("marine crabs nei", *Brachyura*) is deliberately absent. Brachyura is
-#' an infraorder and SeaLifeBase carries no rank between order *Decapoda* and
-#' family, so there is nothing to alias it to without deciding which crab
-#' families Zanzibar actually lands. That is a local question, not a lookup.
-#'
-#' @section Porting: Country-specific. The mechanism transfers unchanged; the
-#'   rows do not. Rebuild the table for each country's own taxa list.
-#'
-#' @return A tibble of `a3_code`, `scientific_name` and `rank`. Several rows
-#'   may share an `a3_code`; all of them are searched.
-#' @keywords mining preprocessing
-#' @export
-taxa_search_aliases <- function() {
-  dplyr::tribble(
-    ~a3_code                   ,
-    ~scientific_name           ,
-    ~rank                      ,
-    "CLP"                      ,
-    "Dorosomatidae"            ,
-    "Family"                   ,
-    "ESR"                      ,
-    "Stolephorus commersonnii" ,
-    "Species"                  ,
-    "RPO"                      ,
-    "Parupeneus macronemus"    ,
-    "Species"                  ,
-    "LZV"                      ,
-    "Ellochelon vaigiensis"    ,
-    "Species"                  ,
-    "OQC"                      ,
-    "Octopus cyanea"           ,
-    "Species"                  ,
-    "VMX"                      ,
-    "Osteomugil"               ,
-    "Genus"                    ,
-    "VMX"                      ,
-    "Moolgarda"                ,
-    "Genus"
-  )
-}
-
 #' Apply the search-name aliases to a processed species list
 #'
 #' @description
-#' Replaces the ASFIS name and rank for any code in [taxa_search_aliases()],
+#' Replaces the ASFIS name and rank for any code in
+#' [coasts::taxa_search_aliases()], the list shared by every Peskas pipeline,
 #' leaving every other row untouched. A code with several aliases expands to
 #' one row per alias, so all of them are searched and their coefficients
 #' pooled.
@@ -602,14 +548,18 @@ taxa_search_aliases <- function() {
 #' *Osteomugil*, which has no space and no `-idae` or `-formes` ending.
 #'
 #' @param species_list Output of [process_species_list()] before aliasing.
-#' @param aliases Alias table, defaulting to [taxa_search_aliases()].
+#' @param aliases Alias table, defaulting to [coasts::taxa_search_aliases()].
 #' @return `species_list` with aliased rows substituted.
 #' @keywords mining preprocessing
 #' @export
-apply_taxa_aliases <- function(species_list, aliases = taxa_search_aliases()) {
+apply_taxa_aliases <- function(
+  species_list,
+  aliases = coasts::taxa_search_aliases()
+) {
   if (is.null(aliases) || nrow(aliases) == 0) {
     return(species_list)
   }
+  aliases <- dplyr::rename(aliases, a3_code = "alpha3_code")
 
   hit <- intersect(species_list$a3_code, aliases$a3_code)
   if (length(hit) == 0) {

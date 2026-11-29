@@ -1,3 +1,11 @@
+# peskas.zanzibar.data.pipeline 4.18.2
+
+## Every species on the WF forms can be recorded without stopping the run
+
+* **FIXED** Grunts and sweetlips get a weight when measured.
+* **CHANGED** Hardenberg's anchovy, sandfish and the retired Atlantic mackerel, which have no usable length-weight numbers, no longer stop the daily run when recorded: their measured catches have no weight.
+* **CHANGED** The names searched in FishBase come from one list shared by every Peskas country; no weight changes.
+
 # peskas.zanzibar.data.pipeline 4.18.1
 
 ## Reviewers' decisions saved during a run are kept

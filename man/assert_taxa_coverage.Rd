@@ -7,8 +7,8 @@
 assert_taxa_coverage(
   taxa_list,
   lw,
-  exempt = c("MZZ", "UNK", "UNKN", "MAE", "GQT", "CRA", "KAK", "LHV", "RMB", "RTY",
-    "SSP")
+  exempt = c("MZZ", "UNK", "UNKN", "MAE", "MAC", "GQT", "HFC", "CRA", "ESN", "KAK",
+    "LHV", "RMB", "RTY", "SSP")
 )
 }
 \arguments{
@@ -18,11 +18,13 @@ assert_taxa_coverage(
 coefficients have been bound on.}
 
 \item{exempt}{Codes that carry no coefficients today. This is a \strong{baseline,
-not a whitelist}: it records the taxa that were already uncovered when the
-check was introduced (measured 2026-09-05 against FishBase 25.04 /
-SeaLifeBase 24.07, 120 of 134 codes resolving), so that any \emph{new} loss fails
-the run. \code{CJX} and \code{PWT} are deliberately absent — they resolve at 25.04
-and are the two codes that break at 26.06, so a release move fails here.
+not a whitelist}: it lists every code on the WF forms' Airtable species
+list that cannot be weighed (measured 2026-11-29 against FishBase 25.04 /
+SeaLifeBase 24.07 on production: 130 of 141 codes resolve), so that any
+\emph{new} loss fails the run. The run checks only the species in the data, so
+a code added to a form is first checked the day someone records it.
+\code{CJX} and \code{PWT} are deliberately absent — they resolve at 25.04 and are
+the two codes that break at 26.06, so a release move fails here.
 Shrinking this list is follow-up work; each group below is a separate fix.
 
 \describe{
@@ -35,13 +37,17 @@ landed in Zanzibar, so the area 51 filter correctly removes it.
 \code{MAE} names a species absent from FAO 51. \code{AHI}, \code{BFL}, \code{MAC} and
 \code{TAG} were the same kind of error and are now remapped on read in
 \code{reshape_catch_data()} -- to \code{BAF}, \code{TEI}, (for the sharks-and-rays
-group) \code{AQX} and \code{COI} -- so they no longer reach this check.}
+group) \code{AQX} and \code{COI} -- so they no longer reach this check. \code{MAC}
+(\emph{Scomber scombrus}, Atlantic) is off the form; any older row outside
+that group stays exempt.}
 \item{No published coefficients}{\code{GQT} (\emph{Plectorhinchus gaterinus})
 resolves to a species that does occur in FAO 51, but FishBase carries
 no length-weight pair for it in any length type. There is nothing to
-convert and nothing to alias; the measurement does not exist.}
+convert and nothing to alias; the measurement does not exist. \code{HFC}
+(sandfish) has only pairs FishBase flags as doubtful (\code{EsQ = "Yes"}),
+which are dropped.}
 \item{Outdated synonym}{Names valid when ASFIS was written and since
-synonymised are now corrected in \code{\link[=taxa_search_aliases]{taxa_search_aliases()}}, which
+synonymised are now corrected in \code{\link[coasts:taxa_search_aliases]{coasts::taxa_search_aliases()}}, which
 recovered \code{CLP}, \code{ESR}, \code{LZV}, \code{OQC}, \code{RPO} and \code{VMX}. Only \code{CRA}
 (\emph{Brachyura}) is left: an infraorder, a rank the backbone omits.}
 \item{No TL-type coefficients}{The species resolves and occurs in FAO 51
@@ -50,7 +56,8 @@ another length type. \code{\link[coasts:convert_lw_to_tl]{coasts::convert_lw_to_
 these on a total-length basis, which recovered 15 codes including
 swordfish, the tunas, the marlins and the trevallies. The five left
 are \code{KAK}, \code{LHV}, \code{RMB}, \code{RTY} and \code{SSP}, which have no usable
-length-length fit to convert through.}
+length-length fit to convert through, and \code{ESN}, whose only pair
+records no length type.}
 }}
 }
 \value{
