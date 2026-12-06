@@ -167,6 +167,8 @@ default:
             taxa_traits: taxa_traits
             length_summaries: length_summaries
             gear_taxa_summaries: gear_taxa_summaries
+            habitat_summaries: habitat_summaries
+            habitat_taxa_summaries: habitat_taxa_summaries
   pds_storage:
     google:
       key: gcs
